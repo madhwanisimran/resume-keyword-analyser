@@ -1,0 +1,1354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Resume Keyword Analyzer | Simran Madhwani</title>
+  <meta name="description" content="Analyze your resume against a job description to find missing keywords and boost your ATS match score. Built by Simran Madhwani." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ── RESET & TOKENS ─────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-base:       #0a0d14;
+      --bg-surface:    #10141f;
+      --bg-card:       #151b2d;
+      --bg-card-hover: #1a2238;
+      --border:        #1e2a42;
+      --border-bright: #2e3f62;
+
+      --accent:        #6c63ff;
+      --accent-light:  #8b85ff;
+      --accent-glow:   rgba(108,99,255,0.25);
+      --accent2:       #00d4aa;
+      --accent2-light: #1af5c8;
+      --accent2-glow:  rgba(0,212,170,0.2);
+
+      --danger:        #ff5e7a;
+      --danger-glow:   rgba(255,94,122,0.15);
+
+      --text-primary:  #e8ecf5;
+      --text-secondary:#8a96b0;
+      --text-muted:    #4a5572;
+
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --radius-xl: 28px;
+
+      --shadow-card: 0 4px 32px rgba(0,0,0,0.45);
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: var(--bg-base);
+      color: var(--text-primary);
+      min-height: 100vh;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* animated bg blobs */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 60% at 10% 0%,   rgba(108,99,255,0.13) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 50% at 90% 80%,  rgba(0,212,170,0.09)  0%, transparent 55%),
+        radial-gradient(ellipse 40% 40% at 50% 50%,  rgba(108,99,255,0.04) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* subtle grid */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(108,99,255,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(108,99,255,0.04) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── LAYOUT ─────────────────────────────────────────────── */
+    .wrapper {
+      position: relative;
+      z-index: 1;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 0 20px 60px;
+    }
+
+    /* ── HEADER ─────────────────────────────────────────────── */
+    header {
+      padding: 52px 0 36px;
+      text-align: center;
+    }
+
+    .header-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(108,99,255,0.12);
+      border: 1px solid rgba(108,99,255,0.3);
+      border-radius: 100px;
+      padding: 5px 16px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent-light);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 22px;
+    }
+
+    header h1 {
+      font-size: clamp(2rem, 5vw, 3.4rem);
+      font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, #e8ecf5 0%, var(--accent-light) 50%, var(--accent2-light) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 14px;
+    }
+
+    header p.subtitle {
+      font-size: 1.05rem;
+      color: var(--text-secondary);
+      max-width: 520px;
+      margin: 0 auto 28px;
+    }
+
+    /* ── AUTHOR STRIP ───────────────────────────────────────── */
+    .author-strip {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px 24px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px 28px;
+      margin-bottom: 36px;
+    }
+
+    .author-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+    }
+
+    .author-item strong { color: var(--text-primary); font-weight: 600; }
+
+    .author-avatar {
+      width: 30px; height: 30px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+    .av-purple { background: rgba(108,99,255,0.2); }
+    .av-teal   { background: rgba(0,212,170,0.15); }
+
+    .divider-dot {
+      width: 4px; height: 4px;
+      border-radius: 50%;
+      background: var(--border-bright);
+    }
+
+    /* ── HERO CTA BUTTON ────────────────────────────────────── */
+    .hero-btn-wrap { display: flex; justify-content: center; margin-bottom: 48px; }
+
+    .hero-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 13px 30px;
+      background: linear-gradient(135deg, #6c63ff, #9b95ff);
+      color: #fff;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.9rem;
+      font-weight: 700;
+      letter-spacing: 0.025em;
+      text-decoration: none;
+      border-radius: 100px;
+      cursor: pointer;
+      transition: transform 0.22s ease, box-shadow 0.22s ease;
+      box-shadow: 0 0 24px rgba(108,99,255,0.4), 0 4px 16px rgba(0,0,0,0.3);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero-btn::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.08) 0%, transparent 100%);
+      opacity: 0;
+      transition: opacity 0.22s;
+    }
+
+    .hero-btn:hover { transform: translateY(-2px) scale(1.03); box-shadow: 0 0 40px rgba(108,99,255,0.55), 0 8px 24px rgba(0,0,0,0.4); }
+    .hero-btn:hover::after { opacity: 1; }
+    .hero-btn:active { transform: scale(0.98); }
+
+    .rocket { animation: float 2.6s ease-in-out infinite; display: inline-block; }
+
+    @keyframes float {
+      0%,100% { transform: translateY(0); }
+      50%      { transform: translateY(-3px); }
+    }
+
+    /* ── INPUT GRID ─────────────────────────────────────────── */
+    .input-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+
+    @media (max-width: 640px) { .input-grid { grid-template-columns: 1fr; } }
+
+    .textarea-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .textarea-card:focus-within {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    .textarea-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    .label-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+    }
+    .dot-purple { background: var(--accent);  box-shadow: 0 0 6px var(--accent); }
+    .dot-teal   { background: var(--accent2); box-shadow: 0 0 6px var(--accent2); }
+
+    textarea {
+      width: 100%;
+      height: 230px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      font-family: 'Inter', sans-serif;
+      font-size: 0.875rem;
+      line-height: 1.7;
+      padding: 14px;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    textarea::placeholder { color: var(--text-muted); }
+    textarea:focus { border-color: var(--accent); }
+
+    .char-count {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      text-align: right;
+    }
+
+    /* ── ERROR TOAST ─────────────────────────────────────────── */
+    .error-toast {
+      display: none;
+      background: rgba(255,94,122,0.1);
+      border: 1px solid rgba(255,94,122,0.3);
+      border-radius: var(--radius-sm);
+      color: var(--danger);
+      padding: 12px 18px;
+      font-size: 0.875rem;
+      text-align: center;
+      margin-bottom: 16px;
+      animation: fadeUp 0.3s ease;
+    }
+    .error-toast.visible { display: block; }
+
+    /* ── ANALYZE BUTTON ─────────────────────────────────────── */
+    .analyze-wrap { display: flex; justify-content: center; margin-bottom: 44px; }
+
+    #analyzeBtn {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 16px 52px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff;
+      font-family: 'Inter', sans-serif;
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      border: none;
+      border-radius: 100px;
+      cursor: pointer;
+      transition: transform 0.22s ease, box-shadow 0.22s ease;
+      box-shadow: 0 0 30px rgba(108,99,255,0.35), 0 6px 20px rgba(0,0,0,0.35);
+      position: relative;
+      overflow: hidden;
+    }
+
+    #analyzeBtn::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.08) 0%, transparent 100%);
+    }
+
+    #analyzeBtn:hover { transform: translateY(-3px) scale(1.02); box-shadow: 0 0 50px rgba(108,99,255,0.5), 0 10px 28px rgba(0,0,0,0.45); }
+    #analyzeBtn:active { transform: scale(0.97); }
+    #analyzeBtn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    /* ── RESULTS ─────────────────────────────────────────────── */
+    #results {
+      display: none;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    #results.visible {
+      display: flex;
+      animation: fadeUp 0.5s ease both;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(24px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── SCORE CARD ─────────────────────────────────────────── */
+    .score-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      padding: 36px 32px;
+      display: flex;
+      align-items: center;
+      gap: 36px;
+      flex-wrap: wrap;
+      box-shadow: var(--shadow-card);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .score-card::before {
+      content: '';
+      position: absolute;
+      top: -50px; right: -50px;
+      width: 220px; height: 220px;
+      background: radial-gradient(circle, rgba(108,99,255,0.1) 0%, transparent 70%);
+      border-radius: 50%;
+      pointer-events: none;
+    }
+
+    /* SVG ring */
+    .score-ring-wrap { position: relative; flex-shrink: 0; }
+
+    .score-ring {
+      width: 134px; height: 134px;
+      transform: rotate(-90deg);
+    }
+
+    .score-ring circle.track {
+      fill: none;
+      stroke: var(--border);
+      stroke-width: 9;
+    }
+
+    .score-ring circle.fill {
+      fill: none;
+      stroke-width: 9;
+      stroke-linecap: round;
+      stroke-dasharray: 339.3;
+      stroke-dashoffset: 339.3;
+      transition: stroke-dashoffset 1.2s cubic-bezier(0.22,1,0.36,1), stroke 0.4s;
+    }
+
+    .score-label-wrap {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+    }
+
+    .score-pct {
+      font-size: 1.9rem;
+      font-weight: 800;
+      line-height: 1;
+      color: var(--text-primary);
+    }
+
+    .score-sub {
+      font-size: 0.62rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .score-info { flex: 1; min-width: 200px; }
+
+    .score-title {
+      font-size: 1.35rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .score-desc {
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+      margin-bottom: 18px;
+      line-height: 1.55;
+    }
+
+    .score-stats { display: flex; gap: 10px; flex-wrap: wrap; }
+
+    .stat-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 100px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    .pill-matched { background: rgba(0,212,170,0.12);  color: var(--accent2);      border: 1px solid rgba(0,212,170,0.25); }
+    .pill-missing { background: rgba(255,94,122,0.1);  color: var(--danger);        border: 1px solid rgba(255,94,122,0.22); }
+    .pill-total   { background: rgba(108,99,255,0.12); color: var(--accent-light);  border: 1px solid rgba(108,99,255,0.25); }
+
+    .progress-wrap { margin-top: 16px; }
+
+    .progress-bar-bg {
+      height: 7px;
+      background: var(--border);
+      border-radius: 100px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      border-radius: 100px;
+      width: 0%;
+      transition: width 1.2s cubic-bezier(0.22,1,0.36,1);
+    }
+
+    /* ── GENERIC CARD ───────────────────────────────────────── */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 26px 28px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .card-icon {
+      width: 38px; height: 38px;
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+      flex-shrink: 0;
+    }
+
+    .icon-red    { background: rgba(255,94,122,0.14); }
+    .icon-green  { background: rgba(0,212,170,0.14); }
+    .icon-yellow { background: rgba(255,193,60,0.14); }
+
+    .card-title { font-size: 1rem; font-weight: 700; }
+
+    .card-count {
+      margin-left: auto;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 3px 11px;
+      border-radius: 100px;
+    }
+
+    .count-red   { background: rgba(255,94,122,0.12); color: var(--danger); }
+    .count-green { background: rgba(0,212,170,0.12);  color: var(--accent2); }
+
+    /* ── TAG CLOUDS ─────────────────────────────────────────── */
+    .tag-cloud { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 13px;
+      border-radius: 100px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: default;
+      transition: transform 0.15s, box-shadow 0.15s;
+      animation: tagPop 0.35s ease both;
+    }
+
+    .tag:hover { transform: translateY(-2px); box-shadow: 0 4px 14px rgba(0,0,0,0.3); }
+
+    @keyframes tagPop {
+      from { opacity: 0; transform: scale(0.82); }
+      to   { opacity: 1; transform: scale(1); }
+    }
+
+    .tag-missing { background: rgba(255,94,122,0.1);  color: var(--danger);  border: 1px solid rgba(255,94,122,0.25); }
+    .tag-matched { background: rgba(0,212,170,0.1);   color: var(--accent2); border: 1px solid rgba(0,212,170,0.25); }
+
+    .tag-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+    .dot-red   { background: var(--danger); }
+    .dot-green { background: var(--accent2); }
+
+    /* ── SUGGESTIONS ────────────────────────────────────────── */
+    .suggestions-list { display: flex; flex-direction: column; gap: 12px; }
+
+    .suggestion-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 14px 16px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      font-size: 0.875rem;
+      line-height: 1.55;
+      color: var(--text-secondary);
+      transition: border-color 0.2s, background 0.2s;
+      animation: tagPop 0.4s ease both;
+    }
+
+    .suggestion-item:hover { border-color: var(--border-bright); background: var(--bg-card-hover); }
+    .suggestion-item strong { color: var(--text-primary); }
+    .suggestion-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+
+    /* ── EMPTY STATE ────────────────────────────────────────── */
+    .empty-state {
+      text-align: center;
+      padding: 28px 16px;
+      color: var(--text-muted);
+      font-size: 0.875rem;
+    }
+    .empty-state .e { font-size: 2rem; display: block; margin-bottom: 8px; }
+
+    /* ── FOOTER ─────────────────────────────────────────────── */
+    footer {
+      text-align: center;
+      padding: 32px 0 10px;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      border-top: 1px solid var(--border);
+      margin-top: 52px;
+    }
+
+    footer a { color: var(--accent-light); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+
+    /* ── SCROLLBAR ───────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg-base); }
+    ::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 100px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+    /* ── RESPONSIVE ─────────────────────────────────────────── */
+    @media (max-width: 480px) {
+      .score-card { flex-direction: column; align-items: flex-start; gap: 22px; }
+      .card { padding: 18px 16px; }
+      header { padding: 32px 0 20px; }
+      .author-strip { gap: 10px 16px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="wrapper">
+
+  <!-- ════════ HEADER ════════ -->
+  <header>
+    <div class="header-badge">✦ ATS-Powered Keyword Tool</div>
+    <h1>Resume Keyword Analyzer</h1>
+    <p class="subtitle">Paste your resume and job description to instantly discover missing keywords and boost your ATS match score.</p>
+
+    <!-- Author strip -->
+    <div class="author-strip">
+      <div class="author-item">
+        <span class="author-avatar av-purple">👤</span>
+        <span>Built by <strong>Simran Madhwani</strong></span>
+      </div>
+      <div class="divider-dot"></div>
+      <div class="author-item">
+        <span class="author-avatar av-teal">✉️</span>
+        <a href="mailto:madhwanisimran146@gmail.com"
+           style="color:var(--accent2);font-weight:600;text-decoration:none;font-size:0.875rem;">
+          madhwanisimran146@gmail.com
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ════════ HERO BUTTON ════════ -->
+  <div class="hero-btn-wrap">
+    <a id="digitalHeroesBtn"
+       href="https://digitalheroesco.com"
+       target="_blank"
+       rel="noopener noreferrer"
+       class="hero-btn">
+      <span class="rocket">🚀</span>
+      Built for Digital Heroes
+      <span style="font-size:13px;opacity:0.75">↗</span>
+    </a>
+  </div>
+
+  <!-- ════════ INPUTS ════════ -->
+  <div class="input-grid">
+    <!-- Resume -->
+    <div class="textarea-card">
+      <label class="textarea-label" for="resumeInput">
+        <span class="label-dot dot-purple"></span>
+        Your Resume
+      </label>
+      <textarea
+        id="resumeInput"
+        placeholder="Paste your full resume text here…&#10;&#10;Include your skills, experience, education, and accomplishments."
+        aria-label="Resume text input"
+      ></textarea>
+      <div class="char-count" id="resumeCount">0 characters</div>
+    </div>
+
+    <!-- Job Description -->
+    <div class="textarea-card">
+      <label class="textarea-label" for="jobInput">
+        <span class="label-dot dot-teal"></span>
+        Job Description
+      </label>
+      <textarea
+        id="jobInput"
+        placeholder="Paste the full job description here…&#10;&#10;Include requirements, responsibilities, and qualifications."
+        aria-label="Job description text input"
+      ></textarea>
+      <div class="char-count" id="jobCount">0 characters</div>
+    </div>
+  </div>
+
+  <!-- Error -->
+  <div class="error-toast" id="errorToast" role="alert"></div>
+
+  <!-- Analyze -->
+  <div class="analyze-wrap">
+    <button id="analyzeBtn" aria-label="Analyze resume keywords">
+      <span style="font-size:18px">🔍</span>
+      Analyze Keywords
+    </button>
+  </div>
+
+  <!-- ════════ RESULTS ════════ -->
+  <section id="results" aria-live="polite">
+
+    <!-- Score Card -->
+    <div class="score-card">
+      <div class="score-ring-wrap">
+        <svg class="score-ring" viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="track" cx="60" cy="60" r="54"/>
+          <circle class="fill" id="scoreCircle" cx="60" cy="60" r="54"/>
+        </svg>
+        <div class="score-label-wrap">
+          <span class="score-pct" id="scorePct">0%</span>
+          <span class="score-sub">Match</span>
+        </div>
+      </div>
+
+      <div class="score-info">
+        <div class="score-title" id="scoreTitle">—</div>
+        <div class="score-desc"  id="scoreDesc"></div>
+        <div class="score-stats">
+          <span class="stat-pill pill-matched" id="statMatched">✓ 0 matched</span>
+          <span class="stat-pill pill-missing"  id="statMissing">✗ 0 missing</span>
+          <span class="stat-pill pill-total"    id="statTotal">◈ 0 total</span>
+        </div>
+        <div class="progress-wrap">
+          <div class="progress-bar-bg">
+            <div class="progress-bar-fill" id="progressBar"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Missing Keywords -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon icon-red">🎯</div>
+        <span class="card-title">Missing Keywords</span>
+        <span class="card-count count-red" id="missingCount">0</span>
+      </div>
+      <div class="tag-cloud" id="missingTags"></div>
+    </div>
+
+    <!-- Matched Keywords -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon icon-green">✅</div>
+        <span class="card-title">Matched Keywords</span>
+        <span class="card-count count-green" id="matchedCount">0</span>
+      </div>
+      <div class="tag-cloud" id="matchedTags"></div>
+    </div>
+
+    <!-- Suggestions -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon icon-yellow">💡</div>
+        <span class="card-title">Smart Suggestions</span>
+      </div>
+      <div class="suggestions-list" id="suggestionsList"></div>
+    </div>
+
+  </section>
+
+</div><!-- /.wrapper -->
+
+<!-- ════════ FOOTER ════════ -->
+<footer>
+  <p>
+    Resume Keyword Analyzer &mdash; crafted by <strong>Simran Madhwani</strong>
+    &nbsp;·&nbsp;
+    <a href="mailto:madhwanisimran146@gmail.com">madhwanisimran146@gmail.com</a>
+  </p>
+</footer>
+
+<script>
+"use strict";
+
+/* ── STOPWORDS ──────────────────────────────────────────────── */
+const STOPWORDS = new Set([
+  'a','an','the','and','or','but','if','in','on','at','to','for','of',
+  'with','by','from','as','is','was','are','were','be','been','being',
+  'have','has','had','do','does','did','will','would','could','should',
+  'may','might','must','shall','can','need','dare','ought','used',
+  'you','we','i','he','she','it','they','them','their','our','my',
+  'your','his','her','its','this','that','these','those','which','who',
+  'whom','what','when','where','why','how','all','each','every','both',
+  'few','more','most','other','some','such','no','not','only','same',
+  'so','than','too','very','just','now','up','out','about','into',
+  'through','during','before','after','above','below','between','among',
+  'while','although','because','since','unless','until','whether',
+  'either','neither','any','per','via','re','also','then','there',
+  'here','within','without','well','including','across','around','along',
+  'regarding','various','like','make','use','using','work','working',
+  'experience','ability','strong','help','new','good','role','key',
+  'great','ensure','high','large','get','take','give','set','keep',
+  'let','put','go','come','know','think','see','look','want','seem',
+  'feel','try','leave','call','run','move','live','believe','hold',
+  'bring','happen','write','provide','sit','stand','lose','pay','meet',
+  'include','continue','learn','plan','team','teams','multiple','create',
+  'creating','based','able','related','support','build','building',
+  'across','working','apply','addition','ensure','following','identify'
+]);
+
+/* ══════════════════════════════════════════════════════════════
+   SYNONYM GROUPS
+   Each array = one equivalence cluster.
+   We map terms to these clusters to compare at concept level.
+══════════════════════════════════════════════════════════════ */
+const SYNONYM_GROUPS = [
+  ['machine learning','ml','ml model','deep learning model'],
+  ['artificial intelligence','ai'],
+  ['javascript','js'],
+  ['typescript','ts'],
+  ['python','py'],
+  ['deep learning','dl','neural network','neural networks'],
+  ['natural language processing','nlp','text mining','text analysis'],
+  ['computer vision','image recognition','object detection'],
+  ['application programming interface','api','apis','rest api','restful','web api','http api'],
+  ['amazon web services','aws','amazon cloud'],
+  ['google cloud platform','gcp','google cloud'],
+  ['microsoft azure','azure'],
+  ['continuous integration','ci/cd','cicd','continuous delivery','continuous deployment','devops pipeline'],
+  ['user experience','ux','ux design','user research','usability'],
+  ['user interface','ui','ui design','interface design','front end design','frontend design'],
+  ['search engine optimization','seo','search ranking','organic search'],
+  ['search engine marketing','sem','paid search','google ads','ppc'],
+  ['customer relationship management','crm','salesforce'],
+  ['enterprise resource planning','erp','sap','oracle erp'],
+  ['software as a service','saas','cloud software','cloud application'],
+  ['business intelligence','bi','power bi','tableau','data visualization','data visualisation','bi dashboard'],
+  ['object oriented programming','oop','object oriented','object-oriented'],
+  ['kubernetes','k8s','container orchestration'],
+  ['quality assurance','qa','quality control','qc','software testing'],
+  ['project management','pmp','project manager','project coordination','manage projects','managing projects'],
+  ['product management','product manager','product roadmap','product strategy'],
+  ['version control','git','github','gitlab','source control'],
+  ['docker','containerization','containerisation','containers'],
+  ['agile','scrum','kanban','sprint planning','iterative development'],
+  ['structured query language','sql','database query','relational database'],
+  ['nosql','mongodb','cassandra','dynamodb','non relational'],
+  ['react','reactjs','react.js'],
+  ['node','nodejs','node.js','server side javascript'],
+  ['devops','site reliability','sre','infrastructure automation'],
+  ['social media marketing','smm','social media management','content marketing'],
+  ['excel','microsoft excel','spreadsheets','pivot tables'],
+  ['figma','sketch','adobe xd','wireframing','prototyping'],
+  ['jira','confluence','atlassian','issue tracking','project tracking'],
+  ['adobe','photoshop','illustrator','creative cloud','indesign'],
+  ['spark','apache spark','big data','pyspark'],
+  ['machine learning operations','mlops','model deployment','model serving'],
+  ['linux','unix','bash','shell scripting','command line'],
+  ['tensorflow','pytorch','keras','ml framework'],
+  ['leadership','lead','led','leader','leading','team lead','people management'],
+  ['management','manage','managed','manager','managing','overseeing','oversight'],
+  ['director','direct','directed','directing'],
+  ['supervision','supervise','supervised','supervisor','supervising'],
+  ['mentorship','mentor','mentored','mentoring'],
+  ['coaching','coach','coached'],
+  ['coordination','coordinate','coordinated','coordinator','coordinating'],
+  ['delegation','delegate','delegated','delegating'],
+  ['stakeholder management','stakeholder engagement','stakeholder communication','managing stakeholders','stakeholder relations'],
+  ['cross functional','cross-functional','cross team','interdepartmental','multi team'],
+  ['communication','communicate','communicating','communicator','communications'],
+  ['presentation','present','presenting','presentations','public speaking','pitching'],
+  ['reporting','report','reports','reported','dashboarding'],
+  ['documentation','document','documented','documenting','technical writing'],
+  ['writing','write','wrote','written'],
+  ['negotiation','negotiate','negotiated','negotiating','deal making'],
+  ['collaboration','collaborate','collaborating','collaborative','collaborated'],
+  ['teamwork','team work','team player','team collaboration'],
+  ['partnership','partner','partnered','partnering'],
+  ['development','develop','developed','developer','developing'],
+  ['software development','software engineering','coding','programming'],
+  ['building','build','built'],
+  ['design','designed','designer','designing'],
+  ['implementation','implement','implemented','implementing'],
+  ['deployment','deploy','deployed','deploying','release','rollout'],
+  ['architecture','architect','architected','architecting','system design'],
+  ['engineering','engineer','engineered'],
+  ['analysis','analyze','analysed','analyzed','analyzing','analytical','analytics','analyse'],
+  ['research','researched','researcher','researching','investigation'],
+  ['evaluation','evaluate','evaluated','evaluating'],
+  ['data analysis','data analytics','data analyst','analysing data','analyzing data'],
+  ['data science','data scientist','statistical analysis','predictive modeling','predictive modelling'],
+  ['data engineering','data engineer','data pipeline','etl','elt'],
+  ['forecasting','forecast','forecasted','projection','projections'],
+  ['optimization','optimize','optimized','optimizing','optimise','optimised','optimisation'],
+  ['improvement','improve','improved','improving','enhancement'],
+  ['automation','automate','automated','automating'],
+  ['streamlining','streamline','streamlined'],
+  ['performance tuning','performance optimization','benchmarking'],
+  ['problem solving','problem-solving','solve','solved','solution oriented','troubleshoot'],
+  ['troubleshooting','debug','debugging','root cause analysis','rca'],
+  ['resolution','resolve','resolved','resolving'],
+  ['strategy','strategic','strategize','strategizing','strategic planning'],
+  ['planning','plan','planned','planner'],
+  ['roadmap','product roadmap','go to market','gtm'],
+  ['customer success','client success','customer retention','account management'],
+  ['customer service','customer support','client service','client support','help desk'],
+  ['client management','client relations','customer relations'],
+  ['delivery','deliver','delivered','delivering'],
+  ['growth','grow','grew','growing','scaling','scale','scaled'],
+  ['innovation','innovate','innovative','innovating','ideation'],
+  ['launch','launched','launching','go live'],
+  ['revenue','revenue growth','sales growth','business development'],
+  ['sales','selling','sell','sold'],
+  ['adaptability','adaptable','flexible','flexibility','adapt'],
+  ['organization','organised','organizational','organise','organize','organized'],
+  ['attention to detail','detail oriented','detail-oriented','meticulous'],
+  ['critical thinking','analytical thinking','logical thinking'],
+  ['time management','prioritization','prioritize','prioritise'],
+  ['self motivation','self-motivated','proactive','initiative','self starter'],
+  ['creativity','creative','creative thinking'],
+  ['accountability','accountable','ownership','taking ownership'],
+  ['empathy','empathetic','emotional intelligence'],
+  ['achievement','accomplishment','accomplished'],
+  ['maintenance','maintain','maintained','maintaining'],
+  ['testing','test','tested','tester','unit test','integration test'],
+  ['monitoring','monitor','monitored','observability'],
+  ['compliance','regulatory','regulation','governance'],
+  ['budgeting','budget','financial management','cost management'],
+  ['hiring','recruitment','recruiting','talent acquisition'],
+  ['onboarding','training','train','trained'],
+  ['certification','certified','certificate','credential']
+];
+
+const TERM_TO_GROUP = new Map();
+SYNONYM_GROUPS.forEach(function(grp, idx) {
+  grp.forEach(function(t) { TERM_TO_GROUP.set(t.toLowerCase(), idx); });
+});
+
+/* ══════════════════════════════════════════════════════════════
+   LIGHTWEIGHT STEMMER
+══════════════════════════════════════════════════════════════ */
+function stem(w) {
+  if (w.length <= 3) return w;
+  var rules = [
+    [/ational$/, 'ate'], [/tional$/, 'tion'], [/ization$/, 'ize'],
+    [/isation$/, 'ize'], [/nesses$/, ''],     [/lessly$/, ''],
+    [/fulness$/, ''],    [/ousness$/, ''],     [/iveness$/, ''],
+    [/ating$/, 'ate'],   [/izing$/, 'ize'],    [/ising$/, 'ize'],
+    [/ness$/, ''],       [/ments$/, ''],        [/ment$/, ''],
+    [/ation$/, 'ate'],   [/ities$/, ''],        [/ity$/, ''],
+    [/ives$/, ''],       [/ive$/, ''],          [/ings$/, ''],
+    [/ing$/, ''],        [/ated$/, 'ate'],       [/edly$/, ''],
+    [/ed$/, ''],         [/ers$/, ''],           [/er$/, ''],
+    [/ists$/, ''],       [/ist$/, ''],           [/ally$/, ''],
+    [/ably$/, ''],       [/ibly$/, ''],          [/ful$/, ''],
+    [/less$/, ''],       [/ous$/, ''],           [/ical$/, ''],
+    [/ics$/, ''],        [/al$/, ''],            [/ly$/, ''],
+    [/able$/, ''],       [/ible$/, ''],          [/ion$/, ''],
+    [/ies$/, 'y'],       [/s$/, '']
+  ];
+  for (var i = 0; i < rules.length; i++) {
+    var r = w.replace(rules[i][0], rules[i][1]);
+    if (r !== w && r.length >= 3) return r;
+  }
+  return w;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   LEVENSHTEIN DISTANCE
+══════════════════════════════════════════════════════════════ */
+function levenshtein(a, b) {
+  if (a === b) return 0;
+  if (!a.length) return b.length;
+  if (!b.length) return a.length;
+  var prev = [], curr = [], i, j;
+  for (i = 0; i <= b.length; i++) prev[i] = i;
+  for (i = 1; i <= a.length; i++) {
+    curr[0] = i;
+    for (j = 1; j <= b.length; j++) {
+      curr[j] = Math.min(prev[j]+1, curr[j-1]+1, prev[j-1]+(a[i-1]===b[j-1]?0:1));
+    }
+    prev = curr.slice();
+  }
+  return prev[b.length];
+}
+
+/* ══════════════════════════════════════════════════════════════
+   TOKEN PHRASE EXTRACTION (1-4 Words)
+══════════════════════════════════════════════════════════════ */
+function extractNGrams(text) {
+  var clean = text.toLowerCase().replace(/[^a-z0-9s\-+#./]/g, ' ');
+  var words = clean.split(/\s+/).map(function(w) {
+    return w.replace(/^[-_.\/]+|[-_.\/]+$/g, '').trim();
+  }).filter(function(w) { return w.length > 1; });
+
+  var filteredWords = words.filter(function(w) {
+    return !STOPWORDS.has(w) && !/^\d+$/.test(w) && w.length > 2;
+  });
+
+  var ngrams = [];
+  // 1-grams
+  filteredWords.forEach(function(w) {
+    ngrams.push({ text: w, size: 1 });
+  });
+
+  // 2-4 grams
+  for (var size = 2; size <= 4; size++) {
+    for (var i = 0; i <= words.length - size; i++) {
+      var slice = words.slice(i, i + size);
+      if (STOPWORDS.has(slice[0]) || STOPWORDS.has(slice[slice.length - 1])) continue;
+      if (slice.some(function(w) { return /^\d+$/.test(w) || w.length <= 1; })) continue;
+      
+      var phrase = slice.join(' ');
+      ngrams.push({ text: phrase, size: size });
+    }
+  }
+
+  return ngrams;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   RESOLVE TO A CONCEPT KEY
+══════════════════════════════════════════════════════════════ */
+function getConceptKey(phrase) {
+  var words = phrase.split(' ');
+  if (words.length === 1) {
+    var gIdx = TERM_TO_GROUP.get(phrase);
+    if (gIdx !== undefined) return 'syn_' + gIdx;
+    return 'stem_' + stem(phrase);
+  }
+
+  var gIdxPhrase = TERM_TO_GROUP.get(phrase);
+  if (gIdxPhrase !== undefined) return 'syn_' + gIdxPhrase;
+
+  var stemmedWords = words.map(stem).sort();
+  return 'stemphrase_' + stemmedWords.join('_');
+}
+
+/* ══════════════════════════════════════════════════════════════
+   EXTRACT AND WEIGHT CONCEPTS FROM TEXT
+══════════════════════════════════════════════════════════════ */
+function extractConcepts(text) {
+  var ngrams = extractNGrams(text);
+  var concepts = {};
+
+  ngrams.forEach(function(ng) {
+    var key = getConceptKey(ng.text);
+    if (!concepts[key]) {
+      concepts[key] = {
+        canonical: ng.text,
+        occurrences: [],
+        weight: 1.0,
+        size: ng.size
+      };
+    }
+    concepts[key].occurrences.push(ng.text);
+  });
+
+  // Calculate emphasis weights
+  var lowercaseText = text.toLowerCase();
+  var lines = lowercaseText.split('\n').map(function(l) { return l.trim(); });
+  var headings = lines.filter(function(l) {
+    return l.length > 0 && l.length < 50 && (l.endsWith(':') || l === l.toUpperCase() || /^[0-9.\-\s]+[a-z]/.test(l));
+  });
+  var earlyCharThreshold = Math.floor(text.length * 0.25);
+
+  for (var key in concepts) {
+    var c = concepts[key];
+    var count = c.occurrences.length;
+    var freqWeight = 1.0 + Math.log10(count);
+    var lengthBonus = c.size > 1 ? 0.2 * (c.size - 1) : 0.0;
+    var locationBonus = 0.0;
+    var firstOccurrenceIdx = lowercaseText.indexOf(c.canonical);
+
+    if (firstOccurrenceIdx !== -1 && firstOccurrenceIdx <= earlyCharThreshold) {
+      locationBonus += 0.3;
+    }
+
+    var inHeading = headings.some(function(h) {
+      return h.indexOf(c.canonical) !== -1;
+    });
+    if (inHeading) {
+      locationBonus += 0.4;
+    }
+
+    c.weight = freqWeight + lengthBonus + locationBonus;
+  }
+
+  return concepts;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   COMPARE CONCEPTS & MEASURE DEPTH
+══════════════════════════════════════════════════════════════ */
+function findConceptMatch(jdKey, jdConcept, resumeConcepts, resumeText) {
+  if (resumeConcepts[jdKey]) {
+    return { matched: true, method: 'exact/synonym', depth: 1.0, matchedText: resumeConcepts[jdKey].canonical };
+  }
+
+  var bestMatch = { matched: false, method: null, depth: 0, matchedText: null };
+
+  for (var rKey in resumeConcepts) {
+    var rc = resumeConcepts[rKey];
+
+    if (rKey.replace('stem_', '').replace('stemphrase_', '') === jdKey.replace('stem_', '').replace('stemphrase_', '')) {
+      var depth = 0.85;
+      if (depth > bestMatch.depth) {
+        bestMatch = { matched: true, method: 'stemming', depth: depth, matchedText: rc.canonical };
+      }
+    }
+
+    var jdWords = jdConcept.canonical.split(' ');
+    var rWords = rc.canonical.split(' ');
+    if (jdWords.length > 1 || rWords.length > 1) {
+      var overlap = jdWords.filter(function(jw) {
+        return rWords.some(function(rw) {
+          return jw === rw || stem(jw) === stem(rw);
+        });
+      });
+      if (overlap.length > 0) {
+        var unionSize = Math.max(jdWords.length, rWords.length);
+        var overlapRatio = overlap.length / unionSize;
+        if (overlapRatio >= 0.4) {
+          var depth = 0.5 + 0.3 * overlapRatio;
+          if (depth > bestMatch.depth) {
+            bestMatch = { matched: true, method: 'partial', depth: depth, matchedText: rc.canonical };
+          }
+        }
+      }
+    }
+
+    if (jdConcept.canonical.length >= 5 && rc.canonical.length >= 5 && !jdConcept.canonical.includes(' ') && !rc.canonical.includes(' ')) {
+      var dist = levenshtein(jdConcept.canonical, rc.canonical);
+      var limit = jdConcept.canonical.length >= 8 ? 2 : 1;
+      if (dist <= limit) {
+        var depth = 0.7 - 0.1 * dist;
+        if (depth > bestMatch.depth) {
+          bestMatch = { matched: true, method: 'fuzzy', depth: depth, matchedText: rc.canonical };
+        }
+      }
+    }
+  }
+
+  if (!bestMatch.matched) {
+    if (resumeText.toLowerCase().indexOf(jdConcept.canonical) !== -1) {
+      return { matched: true, method: 'substring', depth: 0.9, matchedText: jdConcept.canonical };
+    }
+  }
+
+  return bestMatch;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   GRADE HOLISTIC SCORE
+══════════════════════════════════════════════════════════════ */
+function gradeScore(pct) {
+  if (pct >= 80) return { title: '🌟 Excellent Alignment!', color: '#00d4aa' };
+  if (pct >= 60) return { title: '👍 Good Alignment', color: '#6c63ff' };
+  if (pct >= 40) return { title: '⚠️ Moderate Alignment', color: '#f5a623' };
+  if (pct >= 20) return { title: '🔴 Low Alignment', color: '#ff7a5c' };
+  return { title: '❌ Very Weak Alignment', color: '#ff5e7a' };
+}
+
+/* ══════════════════════════════════════════════════════════════
+   GENERATE 2-3 SENTENCE HOLISTIC ALIGNMENT SUMMARY
+══════════════════════════════════════════════════════════════ */
+function generateSummary(matchPct, matched, missing) {
+  var strengths = matched.slice().sort(function(a,b){return b.weight - a.weight;}).slice(0, 3).map(function(c) { return '<strong>' + c.canonical + '</strong>'; });
+  var gaps = missing.slice().sort(function(a,b){return b.weight - a.weight;}).slice(0, 3).map(function(c) { return '<strong>' + c.canonical + '</strong>'; });
+
+  if (matchPct >= 80) {
+    var text = "Your resume is an excellent match for this role, showcasing deep experience in key areas like " + strengths.slice(0, 2).join(" and ") + ". ";
+    text += "It covers all major aspects of the job description with high detail and strong depth. ";
+    text += "No critical concept gaps were found.";
+    return text;
+  } else if (matchPct >= 40) {
+    var text = "Your resume demonstrates good alignment with the core requirements of this role, particularly demonstrating expertise in " + strengths.slice(0, 2).join(" and ") + ". ";
+    if (gaps.length > 0) {
+      text += "However, it does not clearly demonstrate experience with " + gaps.slice(0, 2).join(" and ") + ". ";
+      text += "Adding projects or achievements related to these missing areas will improve your fit.";
+    } else {
+      text += "It provides reasonable coverage across all highlighted responsibilities.";
+    }
+    return text;
+  } else {
+    var text = "Your resume shows low alignment with this job description, lacking representation of core concepts like " + gaps.slice(0, 2).join(" and ") + ". ";
+    if (strengths.length > 0) {
+      text += "While there is some mention of " + strengths.slice(0, 2).join(" or ") + ", it requires significant tailoring. ";
+    }
+    text += "Consider rewriting key bullet points to address these prioritized requirements directly.";
+    return text;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   BUILD DYNAMIC SUGGESTIONS
+══════════════════════════════════════════════════════════════ */
+function buildSuggestions(missing) {
+  var tips = [];
+  if (missing.length === 0) {
+    tips.push({ icon: '🏆', html: '<strong>Perfect coverage!</strong> Your resume covers every key concept from the job description.' });
+    return tips;
+  }
+  
+  tips.push({ icon: '🎯', html: '<strong>Priority Suggestions:</strong> Addressing these key gaps will significantly improve your match score.' });
+  
+  missing.slice(0, 8).forEach(function(c) {
+    var canonical = c.canonical;
+    var priority = c.weight > 1.6 ? "highly emphasized" : "important";
+    tips.push({
+      icon: '💡',
+      html: "Your resume doesn't mention <strong>\"" + canonical + "\"</strong> in any form &mdash; as this is an " + priority + " aspect of the role, adding it will show you possess this relevant experience."
+    });
+  });
+  return tips;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   ANIMATE NUMBER
+══════════════════════════════════════════════════════════════ */
+function animateNumber(el, target, suffix, duration) {
+  duration = duration || 1000;
+  var start = performance.now();
+  (function step(now) {
+    var p = Math.min((now - start) / duration, 1);
+    var e = 1 - Math.pow(1 - p, 3);
+    el.textContent = Math.round(e * target) + suffix;
+    if (p < 1) requestAnimationFrame(step);
+  })(start);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   MAIN ANALYZE
+══════════════════════════════════════════════════════════════ */
+function analyze() {
+  var resumeText = document.getElementById('resumeInput').value.trim();
+  var jobText    = document.getElementById('jobInput').value.trim();
+  var errorEl    = document.getElementById('errorToast');
+  errorEl.classList.remove('visible');
+  if (!resumeText || !jobText) {
+    errorEl.textContent = 'Please paste both your resume and the job description.';
+    errorEl.classList.add('visible'); return;
+  }
+
+  // 1. Extract concepts with emphasis weights
+  var jdConcepts = extractConcepts(jobText);
+  var resumeConcepts = extractConcepts(resumeText);
+
+  // 2. Perform concept level comparison
+  var matched = [], missing = [], matchMethods = {}, matchedWeights = 0, totalWeights = 0, sumDepth = 0;
+  
+  for (var key in jdConcepts) {
+    var jdc = jdConcepts[key];
+    totalWeights += jdc.weight;
+    
+    var matchRes = findConceptMatch(key, jdc, resumeConcepts, resumeText);
+    if (matchRes.matched) {
+      matched.push(jdc);
+      matchMethods[jdc.canonical] = matchRes.method;
+      matchedWeights += jdc.weight;
+      
+      // Calculate depth score based on match specificity and occurrence count in resume
+      var rc = resumeConcepts[getConceptKey(matchRes.matchedText)];
+      var occurrencesInResume = rc ? rc.occurrences.length : 1;
+      var depthScale = matchRes.depth * (1.0 + 0.1 * Math.min(occurrencesInResume - 1, 3));
+      sumDepth += depthScale;
+    } else {
+      missing.push(jdc);
+    }
+  }
+
+  // 3. Compute Coverage and Depth to get Blended Score
+  var coverage = totalWeights > 0 ? (matchedWeights / totalWeights) : 0;
+  var avgDepth = matched.length > 0 ? (sumDepth / matched.length) : 0;
+  
+  // Blend score: 65% coverage weight, 35% depth weight
+  var blendedPct = Math.round((0.65 * coverage + 0.35 * Math.min(avgDepth, 1.2)) * 100);
+  blendedPct = Math.max(0, Math.min(blendedPct, 100));
+
+  var grade = gradeScore(blendedPct);
+  var resultsEl = document.getElementById('results');
+  resultsEl.classList.add('visible');
+  
+  var circle = document.getElementById('scoreCircle');
+  circle.style.stroke = grade.color;
+  circle.style.strokeDashoffset = 339.3 - (blendedPct / 100) * 339.3;
+  animateNumber(document.getElementById('scorePct'), blendedPct, '%');
+  
+  document.getElementById('scoreTitle').textContent = grade.title;
+  
+  // Update written summary in scoreDesc
+  var summaryText = generateSummary(blendedPct, matched, missing);
+  document.getElementById('scoreDesc').innerHTML = summaryText;
+
+  // Update stats pills
+  var totalConcepts = matched.length + missing.length;
+  document.getElementById('statMatched').textContent = '✓ ' + matched.length + ' covered';
+  document.getElementById('statMissing').textContent  = '✗ ' + missing.length + ' gaps';
+  document.getElementById('statTotal').textContent    = '◈ ' + totalConcepts + ' total concepts';
+
+  // Rename card headers dynamically to match holistic concepts
+  var missingCard = document.getElementById('missingTags').closest('.card');
+  if (missingCard) {
+    missingCard.querySelector('.card-title').textContent = 'Core Alignment Gaps';
+  }
+  var matchedCard = document.getElementById('matchedTags').closest('.card');
+  if (matchedCard) {
+    matchedCard.querySelector('.card-title').textContent = 'Demonstrated Strengths';
+  }
+
+  /* Core Alignment Gaps tags */
+  var missingTagsEl = document.getElementById('missingTags');
+  missingTagsEl.innerHTML = '';
+  document.getElementById('missingCount').textContent = missing.length;
+  if (missing.length === 0) {
+    missingTagsEl.innerHTML = '<div class="empty-state"><span class="e">🎉</span>No concept gaps identified! Your resume covers the job description perfectly.</div>';
+  } else {
+    // Sort by weight descending so the most emphasized gaps appear first
+    missing.slice().sort(function(a, b) { return b.weight - a.weight; }).forEach(function(c, i) {
+      const tag = document.createElement('span');
+      tag.className = 'tag tag-missing';
+      tag.style.animationDelay = (i * 0.025) + 's';
+      tag.title = 'Gap: No mention found (weight: ' + c.weight.toFixed(1) + ')';
+      tag.innerHTML = '<span class="tag-dot dot-red"></span>' + c.canonical;
+      missingTagsEl.appendChild(tag);
+    });
+  }
+
+  /* Demonstrated Strengths tags */
+  const matchedTagsEl = document.getElementById('matchedTags');
+  matchedTagsEl.innerHTML = '';
+  document.getElementById('matchedCount').textContent = matched.length;
+  if (matched.length === 0) {
+    matchedTagsEl.innerHTML = '<div class="empty-state"><span class="e">😕</span>No aligned strengths demonstrated in your resume.</div>';
+  } else {
+    // Sort by weight descending so top strengths appear first
+    matched.slice().sort(function(a, b) { return b.weight - a.weight; }).forEach(function(c, i) {
+      const tag = document.createElement('span');
+      tag.className = 'tag tag-matched';
+      tag.style.animationDelay = (i * 0.025) + 's';
+      var method = matchMethods[c.canonical] || 'exact';
+      tag.title = 'Strength matched via: ' + method + ' (weight: ' + c.weight.toFixed(1) + ')';
+      tag.innerHTML = '<span class="tag-dot dot-green"></span>' + c.canonical + ' <span style="font-size:0.7rem;opacity:0.7;margin-left:4px;text-transform:uppercase;">(' + method + ')</span>';
+      matchedTagsEl.appendChild(tag);
+    });
+  }
+
+  /* Smart Suggestions */
+  const suggestionsEl = document.getElementById('suggestionsList');
+  suggestionsEl.innerHTML = '';
+  // Sort missing concepts by weight so suggestions address the highest priority gaps first
+  var sortedMissing = missing.slice().sort(function(a, b) { return b.weight - a.weight; });
+  buildSuggestions(sortedMissing).forEach(function(tip, i) {
+    const item = document.createElement('div');
+    item.className = 'suggestion-item';
+    item.style.animationDelay = (i * 0.06) + 's';
+    item.innerHTML = '<span class="suggestion-icon">' + tip.icon + '</span><span>' + tip.html + '</span>';
+    suggestionsEl.appendChild(item);
+  });
+
+  resultsEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+document.getElementById('resumeInput').addEventListener('input', function() { updateCount('resumeInput', 'resumeCount'); });
+document.getElementById('jobInput').addEventListener('input',    function() { updateCount('jobInput',    'jobCount'); });
+
+/* ── BUTTON & KEYBOARD ──────────────────────────────────────── */
+document.getElementById('analyzeBtn').addEventListener('click', analyze);
+document.addEventListener('keydown', function(e) {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') analyze();
+});
+</script>
+
+</body>
+</html>
